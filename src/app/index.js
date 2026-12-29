@@ -1,49 +1,75 @@
-import React from 'react';
-import { ScrollView, View, Text, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import Box from '../components/Box';
+
+const WRAP_MODES = ['nowrap', 'wrap', 'wrap-reverse'];
 
 export default function Index() {
+  const [wrap, setWrap] = useState('wrap');
+
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={[styles.card, styles.headerCard]}>
-        <Text style={[styles.pill, styles.pillGold]}>LVL 21 · MULTIPLE STYLES</Text>
-        <Text style={styles.title}>Style Arrays</Text>
+    <View style={styles.screen}>
+      <View style={styles.bannerHeader}>
+        <Text style={styles.pill}>LVL 32 · FLEX WRAP</Text>
+        <Text style={styles.title}>flexWrap: {wrap}</Text>
         <Text style={styles.subtitle}>
-          Combine shared styles in an array—later items win on conflicts.
+          Overflow stays clipped inside the stage; scroll if boxes exceed height.
         </Text>
       </View>
 
-      <View style={styles.stack}>
-        <View style={[styles.card, styles.cardPink]}>
-          <Text style={styles.cardHeading}>Base + Pink Override</Text>
-          <Text style={styles.body}>
-            borderColor from styles.card is overridden by styles.cardPink.
-          </Text>
-        </View>
-
-        <View style={[styles.card, styles.cardGold]}>
-          <Text style={[styles.cardHeading, styles.goldText]}>
-            Base + Gold Override
-          </Text>
-          <Text style={styles.body}>
-            Same base padding & radius, swapped accent border and heading color.
-          </Text>
-        </View>
+      <View style={styles.switcher}>
+        {WRAP_MODES.map((mode) => {
+          const active = mode === wrap;
+          return (
+            <Pressable
+              key={mode}
+              onPress={() => setWrap(mode)}
+              style={[styles.chip, active && styles.chipActive]}
+            >
+              <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                {mode}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
-      <View style={[styles.card, styles.note]}>
-        <Text style={[styles.cardHeading, styles.noteHeading]}>
-          Lesson 21 Takeaway
-        </Text>
-        <Text style={[styles.body, styles.noteBody]}>
-          Order matters: put shared defaults first, then conditional or variant
-          styles after them.
+      <View style={styles.stageFrame}>
+        <ScrollView
+          contentContainerStyle={[styles.stageContent, { flexWrap: wrap }]}
+          showsVerticalScrollIndicator={false}
+        >
+          <Box backgroundColor="#ff5e3a" textColor="#120826" style={styles.tile}>
+            Box 1
+          </Box>
+          <Box backgroundColor="#ff2e93" textColor="#ffffff" style={styles.tile}>
+            Box 2
+          </Box>
+          <Box backgroundColor="#ffd166" textColor="#120826" style={styles.tile}>
+            Box 3
+          </Box>
+          <Box backgroundColor="#ff5e3a" textColor="#120826" style={styles.tile}>
+            Box 4
+          </Box>
+          <Box backgroundColor="#ff2e93" textColor="#ffffff" style={styles.tile}>
+            Box 5
+          </Box>
+          <Box backgroundColor="#ffd166" textColor="#120826" style={styles.tile}>
+            Box 6
+          </Box>
+        </ScrollView>
+      </View>
+
+      <View style={styles.note}>
+        <Text style={styles.noteTitle}>Why Box 5 overrode the card</Text>
+        <Text style={styles.noteText}>
+          In React Native, View defaults to overflow: visible, and flexWrap
+          with fixed-height tiles can still exceed the stage height on shorter
+          phones. Wrapping the inner tiles in ScrollView inside an
+          overflow: hidden frame keeps the border intact.
         </Text>
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
@@ -51,22 +77,17 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: '#120826',
-  },
-  content: {
     paddingHorizontal: 18,
     paddingTop: 28,
-    paddingBottom: 64,
-    gap: 18,
+    paddingBottom: 32,
+    gap: 14,
   },
-  card: {
-    backgroundColor: '#2a114f',
+  bannerHeader: {
+    backgroundColor: '#241047',
     borderRadius: 22,
-    padding: 18,
+    padding: 16,
     borderWidth: 2,
     borderColor: '#ff5e3a',
-  },
-  headerCard: {
-    backgroundColor: '#241047',
   },
   pill: {
     alignSelf: 'flex-start',
@@ -78,57 +99,79 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    marginBottom: 10,
-  },
-  pillGold: {
-    backgroundColor: '#ffd166',
-    color: '#120826',
+    marginBottom: 8,
   },
   title: {
     color: '#ffd166',
-    fontSize: 30,
+    fontSize: 24,
     fontWeight: '900',
     letterSpacing: -0.4,
   },
   subtitle: {
     color: '#f5efff',
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 19,
     marginTop: 4,
   },
-  stack: {
-    gap: 14,
+  switcher: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  cardPink: {
+  chip: {
+    backgroundColor: '#241047',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1.5,
     borderColor: '#ff2e93',
   },
-  cardGold: {
+  chipActive: {
+    backgroundColor: '#ffd166',
     borderColor: '#ffd166',
   },
-  cardHeading: {
-    color: '#ff2e93',
-    fontSize: 17,
-    fontWeight: '800',
-    marginBottom: 6,
-  },
-  goldText: {
-    color: '#ffd166',
-  },
-  body: {
+  chipText: {
     color: '#f5efff',
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  chipTextActive: {
+    color: '#120826',
+  },
+  stageFrame: {
+    flex: 1,
+    backgroundColor: '#2a114f',
+    borderRadius: 22,
+    borderWidth: 2,
+    borderColor: '#ffd166',
+    overflow: 'hidden',
+  },
+  stageContent: {
+    flexGrow: 1,
+    flexDirection: 'row',
+    padding: 14,
+    gap: 10,
+  },
+  tile: {
+    height: 110,
+    minWidth: 130,
+    flexGrow: 1,
   },
   note: {
     backgroundColor: '#ff5e3a',
-    borderColor: '#ff5e3a',
+    borderRadius: 22,
+    padding: 16,
   },
-  noteHeading: {
+  noteTitle: {
     color: '#120826',
+    fontSize: 16,
     fontWeight: '900',
+    marginBottom: 4,
   },
-  noteBody: {
+  noteText: {
     color: '#120826',
+    fontSize: 13,
     fontWeight: '600',
+    lineHeight: 19,
   },
 });
