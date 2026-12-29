@@ -1,93 +1,66 @@
-import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
-import Box from '../components/Box';
+import React from 'react';
+import { ScrollView, View, Text, Platform, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import PlatformBanner from '../components/PlatformBanner';
 
-const WRAP_MODES = ['nowrap', 'wrap', 'wrap-reverse'];
+const platformAccent = Platform.select({
+  ios: '#ffd166',
+  android: '#ff5e3a',
+  web: '#ff2e93',
+  default: '#ffd166',
+});
 
 export default function Index() {
-  const [wrap, setWrap] = useState('wrap');
-
   return (
-    <View style={styles.screen}>
-      <View style={styles.bannerHeader}>
-        <Text style={styles.pill}>LVL 32 · FLEX WRAP</Text>
-        <Text style={styles.title}>flexWrap: {wrap}</Text>
-        <Text style={styles.subtitle}>
-          Overflow stays clipped inside the stage; scroll if boxes exceed height.
-        </Text>
-      </View>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.bannerHeader, { borderColor: platformAccent }]}>
+          <Text style={styles.pill}>LVL 44 · PLATFORM CODE</Text>
+          <Text style={styles.title}>Platform.OS: {Platform.OS}</Text>
+          <Text style={styles.subtitle}>
+            Version: {String(Platform.Version)} · Inline branching via
+            Platform.select().
+          </Text>
+        </View>
 
-      <View style={styles.switcher}>
-        {WRAP_MODES.map((mode) => {
-          const active = mode === wrap;
-          return (
-            <Pressable
-              key={mode}
-              onPress={() => setWrap(mode)}
-              style={[styles.chip, active && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                {mode}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+        <PlatformBanner />
 
-      <View style={styles.stageFrame}>
-        <ScrollView
-          contentContainerStyle={[styles.stageContent, { flexWrap: wrap }]}
-          showsVerticalScrollIndicator={false}
-        >
-          <Box backgroundColor="#ff5e3a" textColor="#120826" style={styles.tile}>
-            Box 1
-          </Box>
-          <Box backgroundColor="#ff2e93" textColor="#ffffff" style={styles.tile}>
-            Box 2
-          </Box>
-          <Box backgroundColor="#ffd166" textColor="#120826" style={styles.tile}>
-            Box 3
-          </Box>
-          <Box backgroundColor="#ff5e3a" textColor="#120826" style={styles.tile}>
-            Box 4
-          </Box>
-          <Box backgroundColor="#ff2e93" textColor="#ffffff" style={styles.tile}>
-            Box 5
-          </Box>
-          <Box backgroundColor="#ffd166" textColor="#120826" style={styles.tile}>
-            Box 6
-          </Box>
-        </ScrollView>
-      </View>
-
-      <View style={styles.note}>
-        <Text style={styles.noteTitle}>Why Box 5 overrode the card</Text>
-        <Text style={styles.noteText}>
-          In React Native, View defaults to overflow: visible, and flexWrap
-          with fixed-height tiles can still exceed the stage height on shorter
-          phones. Wrapping the inner tiles in ScrollView inside an
-          overflow: hidden frame keeps the border intact.
-        </Text>
-      </View>
-    </View>
+        <View style={styles.note}>
+          <Text style={styles.noteTitle}>Lesson 44 Takeaway</Text>
+          <Text style={styles.noteText}>
+            Use Platform.select() for small differences; split into .ios.js /
+            .android.js / .web.js files when layouts or APIs diverge heavily.
+          </Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#120826',
+  },
   screen: {
     flex: 1,
     backgroundColor: '#120826',
+  },
+  content: {
     paddingHorizontal: 18,
-    paddingTop: 28,
-    paddingBottom: 32,
-    gap: 14,
+    paddingTop: 16,
+    paddingBottom: 64,
+    gap: 16,
   },
   bannerHeader: {
     backgroundColor: '#241047',
     borderRadius: 22,
-    padding: 16,
+    padding: 18,
     borderWidth: 2,
-    borderColor: '#ff5e3a',
   },
   pill: {
     alignSelf: 'flex-start',
@@ -99,11 +72,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   title: {
     color: '#ffd166',
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: '900',
     letterSpacing: -0.4,
   },
@@ -113,54 +86,10 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginTop: 4,
   },
-  switcher: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    backgroundColor: '#241047',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderWidth: 1.5,
-    borderColor: '#ff2e93',
-  },
-  chipActive: {
-    backgroundColor: '#ffd166',
-    borderColor: '#ffd166',
-  },
-  chipText: {
-    color: '#f5efff',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  chipTextActive: {
-    color: '#120826',
-  },
-  stageFrame: {
-    flex: 1,
-    backgroundColor: '#2a114f',
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: '#ffd166',
-    overflow: 'hidden',
-  },
-  stageContent: {
-    flexGrow: 1,
-    flexDirection: 'row',
-    padding: 14,
-    gap: 10,
-  },
-  tile: {
-    height: 110,
-    minWidth: 130,
-    flexGrow: 1,
-  },
   note: {
     backgroundColor: '#ff5e3a',
     borderRadius: 22,
-    padding: 16,
+    padding: 18,
   },
   noteTitle: {
     color: '#120826',
