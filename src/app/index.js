@@ -16,6 +16,44 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import SpiderManCard from '../components/SpiderManCard';
 
+const VALID_CREDENTIALS = {
+  aradhana: 'webhead123',
+  peter: 'spider123',
+  mj: 'venom123',
+};
+
+const STORAGE_KEY = 'spiderverse_custom_posts_v1';
+let memoryCustomPosts = [];
+
+function loadSavedCustomPosts() {
+  try {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          memoryCustomPosts = parsed;
+          return parsed;
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load saved posts:', err);
+  }
+  return memoryCustomPosts;
+}
+
+function saveCustomPosts(posts) {
+  memoryCustomPosts = posts;
+  try {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(posts));
+    }
+  } catch (err) {
+    console.error('Failed to save posts:', err);
+  }
+}
+
 const spiderVerseSections = [
   {
     title: 'Earth-120703 · Web-Slingers',
@@ -162,6 +200,7 @@ function RosterFooter({
   setPostBody,
   isPosting,
   postStatus,
+  errorMessage,
   onAddPost,
 }) {
   return (
@@ -213,6 +252,9 @@ function RosterFooter({
               {isPosting ? 'Adding...' : 'Add Post'}
             </Text>
           </Pressable>
+          {errorMessage ? (
+            <Text style={styles.errorText}>{errorMessage}</Text>
+          ) : null}
           {postStatus ? (
             <Text style={[styles.statusText, { color: theme.heading }]}>
               {postStatus}
@@ -315,6 +357,7 @@ export default function Index() {
   const [postBody, setPostBody] = useState('');
   const [isPosting, setIsPosting] = useState(false);
   const [postStatus, setPostStatus] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
 
   function buildFetchedPosts(rawData, limit) {
     return rawData.slice(0, limit).map((post, index) => {
@@ -329,19 +372,28 @@ export default function Index() {
     });
   }
 
-  async function fetchData(limit = 10, { preserveCustom = false } = {}) {
+  function mergeWithSavedCustomPosts(fetchedPosts) {
+    const savedCustom = loadSavedCustomPosts();
+    const numberedCustom = savedCustom.map((item, idx) => ({
+      ...item,
+      isCustomPost: true,
+      title: `#${fetchedPosts.length + idx + 1} · ${item.rawTitle || item.title}`,
+    }));
+    return [...fetchedPosts, ...numberedCustom];
+  }
+
+  async function fetchData(limit = 20) {
+    setErrorMessage('');
     try {
       const response = await fetch(
         `https://jsonplaceholder.typicode.com/posts?_limit=${limit}`
       );
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
       const data = await response.json();
       const fetchedPosts = buildFetchedPosts(data, limit);
-
-      setPostList((prev) => {
-        if (!preserveCustom) return fetchedPosts;
-        const customPosts = prev.filter((item) => item.isCustomPost);
-        return [...fetchedPosts, ...customPosts];
-      });
+      setPostList(mergeWithSavedCustomPosts(fetchedPosts));
       setIsLoading(false);
     } catch (error) {
       console.error('Error fetching posts:', error);
@@ -355,19 +407,15 @@ export default function Index() {
           body: intel.body,
         };
       });
-
-      setPostList((prev) => {
-        if (!preserveCustom) return fallbackPosts;
-        const customPosts = prev.filter((item) => item.isCustomPost);
-        return [...fallbackPosts, ...customPosts];
-      });
+      setPostList(mergeWithSavedCustomPosts(fallbackPosts));
+      setErrorMessage('Could not reach API. Showing cached posts.');
       setIsLoading(false);
     }
   }
 
   async function handleRefresh() {
     setRefreshing(true);
-    await fetchData(20, { preserveCustom: true });
+    await fetchData(20);
     setRefreshing(false);
   }
 
@@ -376,13 +424,13 @@ export default function Index() {
     const cleanBody = postBody.trim();
 
     if (!cleanTitle || !cleanBody) {
-      setPostStatus('Enter both a title and a body first.');
+      setPostStatus('');
+      setErrorMessage('Enter both a title and a body first.');
       return;
     }
 
-    const nextNumber = postList.length + 1;
-
     setIsPosting(true);
+    setErrorMessage('');
     setPostStatus('Sending POST & refreshing...');
 
     try {
@@ -406,43 +454,58 @@ export default function Index() {
       }
 
       const newPost = await response.json();
-      const formattedPost = {
-        id: `custom-${newPost.id ?? 'post'}-${Date.now()}`,
-        isCustomPost: true,
-        title: `#${nextNumber} · ${newPost.title || cleanTitle}`,
-        body: newPost.body || cleanBody,
-      };
+      const rawTitle = newPost.title || cleanTitle;
+      const currentCustom = loadSavedCustomPosts();
+      const updatedCustom = [
+        ...currentCustom,
+        {
+          id: `custom-${newPost.id ?? 'post'}-${Date.now()}`,
+          rawTitle,
+          title: rawTitle,
+          body: newPost.body || cleanBody,
+          isCustomPost: true,
+        },
+      ];
+      saveCustomPosts(updatedCustom);
 
-      setPostList((prev) => [...prev, formattedPost]);
       setPostTitle('');
       setPostBody('');
       setRefreshing(true);
-      await fetchData(20, { preserveCustom: true });
+      await fetchData(20);
       setRefreshing(false);
-      setPostStatus(`Added #${nextNumber} at the end and refreshed list.`);
+      const nextNum = 20 + updatedCustom.length;
+      setPostStatus(`Added #${nextNum} at the end and saved.`);
     } catch (error) {
       console.error('Error creating post:', error);
-      const fallbackPost = {
-        id: `local-${Date.now()}`,
-        isCustomPost: true,
-        title: `#${nextNumber} · ${cleanTitle} (Local Fallback)`,
-        body: cleanBody,
-      };
+      const rawTitle = `${cleanTitle} (Local Fallback)`;
+      const currentCustom = loadSavedCustomPosts();
+      const updatedCustom = [
+        ...currentCustom,
+        {
+          id: `local-${Date.now()}`,
+          rawTitle,
+          title: rawTitle,
+          body: cleanBody,
+          isCustomPost: true,
+        },
+      ];
+      saveCustomPosts(updatedCustom);
 
-      setPostList((prev) => [...prev, fallbackPost]);
       setPostTitle('');
       setPostBody('');
       setRefreshing(true);
-      await fetchData(20, { preserveCustom: true });
+      await fetchData(20);
       setRefreshing(false);
-      setPostStatus(`Added #${nextNumber} locally (${error.message}) & refreshed.`);
+      const nextNum = 20 + updatedCustom.length;
+      setErrorMessage(`API error (${error.message}) — saved locally.`);
+      setPostStatus(`Added #${nextNum} at the end.`);
     } finally {
       setIsPosting(false);
     }
   }
 
   useEffect(() => {
-    fetchData(10);
+    fetchData(20);
   }, []);
 
   const theme = isLightMode
@@ -506,13 +569,21 @@ export default function Index() {
     }
 
     const trimmedUsername = username.trim();
-    console.log('Submitted:', { username: trimmedUsername, password });
+    const expectedPassword = VALID_CREDENTIALS[trimmedUsername.toLowerCase()];
+
+    if (!expectedPassword || password !== expectedPassword) {
+      setIsLoggedIn(false);
+      setStatusMessage('');
+      setErrors({ password: 'Invalid username or password' });
+      return;
+    }
 
     setUsername('');
     setPassword('');
     setErrors({});
     setIsLoggedIn(true);
     setStatusMessage(`Submitted & signed in as ${trimmedUsername}`);
+    fetchData(20);
   }
 
   function handleLogout() {
@@ -734,6 +805,7 @@ export default function Index() {
                 setPostBody={setPostBody}
                 isPosting={isPosting}
                 postStatus={postStatus}
+                errorMessage={errorMessage}
                 onAddPost={addPost}
               />
             ) : null
